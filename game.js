@@ -483,8 +483,10 @@
           ampX: randRange(30, 75),
           ampY: randRange(25, 65),
           phase: randRange(0, Math.PI * 2),
-          speed: randRange(1.6, 2.6),
-          radius: 14,
+          speed: randRange(1.4, 2.3),
+          cycleTimer: randRange(0, 5.5),
+          state: 'DORMANT',
+          radius: 15,
         });
       }
     }
@@ -692,13 +694,27 @@
       }
     }
 
-    // Update moving spore traps
+    // Update moving dormant spore dead-ends with timed activation
     for (const trap of sporeTraps) {
       trap.phase += dt * trap.speed;
       trap.x = trap.baseX + Math.cos(trap.phase) * trap.ampX;
-      trap.y = trap.baseY + Math.sin(trap.phase * 0.8) * trap.ampY;
+      trap.y = trap.baseY + Math.sin(trap.phase * 0.73 + 1.1) * trap.ampY;
 
-      if (player.invulnTimer <= 0 && dist(player, trap) < player.radius + trap.radius) {
+      // Timed activation cycle: DORMANT (2.2s) -> WARNING (1.2s) -> ACTIVE (2.1s)
+      trap.cycleTimer = (trap.cycleTimer + dt) % 5.5;
+      if (trap.cycleTimer < 2.2) {
+        trap.state = 'DORMANT';
+      } else if (trap.cycleTimer < 3.4) {
+        trap.state = 'WARNING';
+      } else {
+        trap.state = 'ACTIVE';
+      }
+
+      if (
+        trap.state === 'ACTIVE' &&
+        player.invulnTimer <= 0 &&
+        dist(player, trap) < player.radius + trap.radius + 4
+      ) {
         player.health -= 20;
         player.invulnTimer = 0.9;
         updateHUD();
@@ -944,20 +960,44 @@
       ctx.stroke();
     }
 
-    // Moving spore traps
+    // Moving dormant spore dead-ends with timed activation & warning animations
     for (const trap of sporeTraps) {
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(trap.x, trap.y, trap.radius + 5, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(230, 57, 70, 0.22)';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(trap.x, trap.y, trap.radius, 0, Math.PI * 2);
-      ctx.fillStyle = '#9d0208';
-      ctx.fill();
-      ctx.strokeStyle = '#ff758f';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      if (trap.state === 'DORMANT') {
+        ctx.beginPath();
+        ctx.arc(trap.x, trap.y, trap.radius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(72, 52, 94, 0.45)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(155, 130, 185, 0.4)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else if (trap.state === 'WARNING') {
+        const warnPulse = 1 + Math.sin(trap.cycleTimer * 18) * 0.25;
+        ctx.beginPath();
+        ctx.arc(trap.x, trap.y, (trap.radius + 6) * warnPulse, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 209, 102, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(trap.x, trap.y, trap.radius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 183, 3, 0.55)';
+        ctx.fill();
+      } else {
+        // ACTIVE dangerous collision zone
+        ctx.beginPath();
+        ctx.arc(trap.x, trap.y, trap.radius + 7, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(230, 57, 70, 0.28)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(trap.x, trap.y, trap.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#9d0208';
+        ctx.fill();
+        ctx.strokeStyle = '#ff758f';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
