@@ -159,6 +159,8 @@
   let levelFade = 0;
   let fxParticles = [];
   let soundEnabled = true;
+  let solidObjects = [];
+  let activeHyphaeCount = 0;
 
   function saveProgress() {
     try {
@@ -602,6 +604,13 @@
       },
     ];
 
+    // Pre-compute solid collision objects once per level (avoids per-frame allocations)
+    solidObjects = [
+      ...rocks,
+      ...bgMushrooms.map((m) => ({ x: m.x, y: m.y - 6, radius: 10 })),
+      ...prisms,
+    ];
+
     pulseTimer = 0;
     pulseCooldown = 0;
     empTimer = 0;
@@ -747,6 +756,10 @@
   }
 
   function startGame() {
+    if (autoAdvanceTimer) {
+      clearTimeout(autoAdvanceTimer);
+      autoAdvanceTimer = null;
+    }
     const startIdx = unlockedLevel > 0 ? unlockedLevel : 0;
     if (startIdx === 0) {
       totalScore = 0;
@@ -863,11 +876,6 @@
     }
 
     // Solid collision detection with rocks, mushroom trunks & prism stalks (2-pass for glitch-free sliding)
-    const solidObjects = [
-      ...rocks,
-      ...bgMushrooms.map((m) => ({ x: m.x, y: m.y - 6, radius: 10 })),
-      ...prisms,
-    ];
     for (let pass = 0; pass < 2; pass++) {
       for (const obj of solidObjects) {
         const d = dist(player, obj);
@@ -1032,7 +1040,6 @@
 
     // Unlock exit node when all spores are gathered, safe corridor beam is aligned, and hyphae network is active
     const requiredHyphae = currentLevelIndex === 0 ? 0 : currentLevelIndex === 4 ? 5 : 3;
-    const activeHyphaeCount = hyphaeLinks.filter((l) => l.active).length;
     const hyphaeReady = activeHyphaeCount >= requiredHyphae;
     exitNode.unlocked = player.collected >= cfg.sporeCount && beamReachedExit && hyphaeReady;
 
@@ -1462,7 +1469,6 @@
     if (gameState === STATE.PLAYING) {
       const sporesDone = player.collected >= cfg.sporeCount;
       const requiredHyphae = currentLevelIndex === 0 ? 0 : currentLevelIndex === 4 ? 5 : 3;
-      const activeHyphaeCount = hyphaeLinks.filter((l) => l.active).length;
       const hyphaePart = requiredHyphae > 0 ? `  •  Hyphae ${Math.min(activeHyphaeCount, requiredHyphae)}/${requiredHyphae} ${activeHyphaeCount >= requiredHyphae ? '✓' : ''}` : '';
       const objText = exitNode.unlocked
         ? 'OBJECTIVE COMPLETE: Enter the glowing Root Node!'
@@ -1501,6 +1507,9 @@
   }
 
   function spawnBurst(x, y, color, count = 10) {
+    if (fxParticles.length > 60) {
+      fxParticles.splice(0, fxParticles.length - 60);
+    }
     for (let i = 0; i < count; i++) {
       const a = (Math.PI * 2 * i) / count + randRange(-0.2, 0.2);
       const spd = randRange(40, 110);
@@ -1687,10 +1696,12 @@
       }
     }
 
-    // Activate hyphae pathways between lit nodes
+    // Activate hyphae pathways between lit nodes & cache count
+    activeHyphaeCount = 0;
     for (const link of hyphaeLinks) {
       if (litNodes.has(link.a) && litNodes.has(link.b)) {
         link.active = true;
+        activeHyphaeCount++;
       }
     }
 
