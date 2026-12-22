@@ -90,6 +90,18 @@
     dpr: 1,
   };
 
+  // World & smooth camera state
+  const world = {
+    width: 1600,
+    height: 1100,
+  };
+
+  const camera = {
+    x: 0,
+    y: 0,
+    smoothness: 8,
+  };
+
   // Input state
   const keys = new Set();
 
@@ -133,27 +145,34 @@
     currentLevelIndex = index;
     const cfg = LEVELS[currentLevelIndex];
 
-    const margin = 60;
-    const w = Math.max(view.width, 400);
-    const h = Math.max(view.height, 400);
+    const margin = 70;
+    world.width = Math.max(view.width * 1.5, 1500);
+    world.height = Math.max(view.height * 1.4, 1000);
+    const w = world.width;
+    const h = world.height;
 
     player = {
-      x: margin + 20,
+      x: margin + 30,
       y: h / 2,
       vx: 0,
       vy: 0,
       radius: 16,
-      maxSpeed: 240,
-      accel: 1600,
-      friction: 10,
+      maxSpeed: 250,
+      accel: 1800,
+      friction: 11,
       health: 100,
       invulnTimer: 0,
       collected: 0,
       angle: 0,
       facing: 1,
       walkPhase: 0,
+      idlePhase: 0,
+      tilt: 0,
       isMoving: false,
     };
+
+    camera.x = Math.max(0, Math.min(w - view.width, player.x - view.width / 2));
+    camera.y = Math.max(0, Math.min(h - view.height, player.y - view.height / 2));
 
     exitNode = {
       x: w - margin - 20,
@@ -341,8 +360,8 @@
     if (gameState !== STATE.PLAYING) return;
 
     const cfg = LEVELS[currentLevelIndex];
-    const w = view.width;
-    const h = view.height;
+    const w = world.width;
+    const h = world.height;
 
     // Smooth movement input with acceleration & friction
     let dx = 0;
@@ -380,12 +399,15 @@
     player.x += player.vx * dt;
     player.y += player.vy * dt;
 
-    // Advance walking animation
+    // Advance walking & idle animations
+    player.idlePhase += dt * 3;
     if (speed > 12) {
       player.walkPhase += dt * (speed * 0.065);
     } else {
       player.walkPhase = 0;
     }
+    const targetTilt = (player.vx / player.maxSpeed) * 0.14;
+    player.tilt += (targetTilt - player.tilt) * Math.min(1, dt * 12);
 
     // Boundary restrictions
     if (player.x < player.radius) {
@@ -403,24 +425,37 @@
       player.vy = 0;
     }
 
-    // Resolve rock collisions with smooth sliding
-    for (const rock of rocks) {
-      const d = dist(player, rock);
-      const minDist = player.radius + rock.radius;
-      if (d < minDist && d > 0) {
-        const nx = (player.x - rock.x) / d;
-        const ny = (player.y - rock.y) / d;
-        const overlap = minDist - d;
-        player.x += nx * overlap;
-        player.y += ny * overlap;
+    // Solid collision detection with rocks & mushroom trunks (2-pass for glitch-free sliding)
+    const solidObjects = [
+      ...rocks,
+      ...bgMushrooms.map((m) => ({ x: m.x, y: m.y - 6, radius: 10 })),
+    ];
+    for (let pass = 0; pass < 2; pass++) {
+      for (const obj of solidObjects) {
+        const d = dist(player, obj);
+        const minDist = player.radius + obj.radius;
+        if (d < minDist && d > 0.0001) {
+          const nx = (player.x - obj.x) / d;
+          const ny = (player.y - obj.y) / d;
+          const overlap = minDist - d;
+          player.x += nx * overlap;
+          player.y += ny * overlap;
 
-        const dot = player.vx * nx + player.vy * ny;
-        if (dot < 0) {
-          player.vx -= dot * nx;
-          player.vy -= dot * ny;
+          const dot = player.vx * nx + player.vy * ny;
+          if (dot < 0) {
+            player.vx -= dot * nx;
+            player.vy -= dot * ny;
+          }
         }
       }
     }
+
+    // Smooth camera follow clamped to world bounds
+    const targetCamX = Math.max(0, Math.min(w - view.width, player.x - view.width / 2));
+    const targetCamY = Math.max(0, Math.min(h - view.height, player.y - view.height / 2));
+    const camLerp = 1 - Math.exp(-camera.smoothness * dt);
+    camera.x += (targetCamX - camera.x) * camLerp;
+    camera.y += (targetCamY - camera.y) * camLerp;
 
     // Update floating ambient spores
     for (const s of ambientSpores) {
@@ -503,8 +538,8 @@
 
   function render() {
     const cfg = LEVELS[currentLevelIndex];
-    const w = view.width;
-    const h = view.height;
+    const w = world.width;
+    const h = world.height;
 
     // Layer 1: Dark purple subterranean cavern background
     const grad = ctx.createLinearGradient(0, 0, 0, h);
@@ -520,6 +555,10 @@
     ambientGlow.addColorStop(1, 'rgba(10, 5, 18, 0)');
     ctx.fillStyle = ambientGlow;
     ctx.fillRect(0, 0, w, h);
+
+    // Apply smooth camera transform for world-space layers
+    ctx.save();
+    ctx.translate(-camera.x, -camera.y);
 
     // Layer 2: Twisted roots
     ctx.save();
@@ -679,15 +718,21 @@
 
     // Cute Explorer Character with walking animation
     drawCuteExplorer(ctx, player);
+
+    // End camera transform
+    ctx.restore();
   }
 
   function drawCuteExplorer(ctx, p) {
-    const bob = p.isMoving ? Math.abs(Math.sin(p.walkPhase)) * 2.5 : 0;
+    const bob = p.isMoving
+      ? Math.abs(Math.sin(p.walkPhase)) * 2.8
+      : Math.sin(p.idlePhase) * 0.9;
     const leftFootOffset = Math.sin(p.walkPhase) * 4.5;
     const rightFootOffset = -Math.sin(p.walkPhase) * 4.5;
 
     ctx.save();
     ctx.translate(p.x, p.y);
+    ctx.rotate(p.tilt || 0);
     if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 10) % 2 === 0) {
       ctx.globalAlpha = 0.45;
     }
@@ -778,6 +823,9 @@
   window.addEventListener('resize', resizeCanvas);
 
   window.addEventListener('keydown', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+      e.preventDefault();
+    }
     keys.add(e.code);
 
     if (e.code === 'KeyP' || e.code === 'Escape') {
@@ -794,6 +842,10 @@
 
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code);
+  });
+
+  window.addEventListener('blur', () => {
+    keys.clear();
   });
 
   overlayBtn.addEventListener('click', () => {
