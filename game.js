@@ -106,6 +106,10 @@
   let rocks = [];
   let exitNode = null;
   let myceliumThreads = [];
+  let bgMushrooms = [];
+  let bgRoots = [];
+  let bgPlants = [];
+  let ambientSpores = [];
 
   function resizeCanvas() {
     view.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -220,6 +224,61 @@
         y1: randRange(0, h),
         x2: randRange(0, w),
         y2: randRange(0, h),
+      });
+    }
+
+    // Giant glowing mushrooms (layered background)
+    bgMushrooms = [];
+    for (let i = 0; i < 7; i++) {
+      bgMushrooms.push({
+        x: randRange(40, w - 40),
+        y: randRange(h * 0.35, h - 20),
+        height: randRange(70, 150),
+        capWidth: randRange(36, 72),
+        capHeight: randRange(22, 40),
+        hue: Math.random() > 0.3 ? '#52b788' : '#74c69d',
+        phase: randRange(0, Math.PI * 2),
+      });
+    }
+
+    // Twisted roots hanging from ceiling & winding
+    bgRoots = [];
+    for (let i = 0; i < 10; i++) {
+      const startX = randRange(0, w);
+      bgRoots.push({
+        x1: startX,
+        y1: 0,
+        cx1: startX + randRange(-80, 80),
+        cy1: randRange(60, h * 0.35),
+        cx2: startX + randRange(-90, 90),
+        cy2: randRange(h * 0.25, h * 0.55),
+        x2: startX + randRange(-50, 50),
+        y2: randRange(h * 0.3, h * 0.7),
+        width: randRange(3, 9),
+      });
+    }
+
+    // Glowing subterranean plants
+    bgPlants = [];
+    for (let i = 0; i < 14; i++) {
+      bgPlants.push({
+        x: randRange(20, w - 20),
+        y: randRange(40, h - 15),
+        scale: randRange(0.7, 1.3),
+        phase: randRange(0, Math.PI * 2),
+      });
+    }
+
+    // Floating ambient bioluminescent spores
+    ambientSpores = [];
+    for (let i = 0; i < 45; i++) {
+      ambientSpores.push({
+        x: randRange(0, w),
+        y: randRange(0, h),
+        r: randRange(1.2, 3.2),
+        vx: randRange(-12, 12),
+        vy: randRange(-18, -5),
+        phase: randRange(0, Math.PI * 2),
       });
     }
 
@@ -363,6 +422,24 @@
       }
     }
 
+    // Update floating ambient spores
+    for (const s of ambientSpores) {
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.phase += dt * 2.5;
+      if (s.y < -10) {
+        s.y = h + 10;
+        s.x = randRange(0, w);
+      }
+      if (s.x < -10) s.x = w + 10;
+      if (s.x > w + 10) s.x = -10;
+    }
+
+    // Update glowing plants sway
+    for (const p of bgPlants) {
+      p.phase += dt * 1.8;
+    }
+
     // Periscope sonar pulse
     if (pulseTimer > 0) pulseTimer = Math.max(0, pulseTimer - dt);
     if (pulseCooldown > 0) pulseCooldown = Math.max(0, pulseCooldown - dt);
@@ -429,12 +506,96 @@
     const w = view.width;
     const h = view.height;
 
-    // Background gradient
+    // Layer 1: Dark purple subterranean cavern background
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, cfg.bgTop);
+    grad.addColorStop(0, '#0b0612');
+    grad.addColorStop(0.55, '#190e26');
     grad.addColorStop(1, cfg.bgBottom);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
+
+    // Subtle purple ambient cavern glow
+    const ambientGlow = ctx.createRadialGradient(w * 0.5, h * 0.45, 40, w * 0.5, h * 0.45, Math.max(w, h) * 0.7);
+    ambientGlow.addColorStop(0, 'rgba(90, 45, 130, 0.22)');
+    ambientGlow.addColorStop(1, 'rgba(10, 5, 18, 0)');
+    ctx.fillStyle = ambientGlow;
+    ctx.fillRect(0, 0, w, h);
+
+    // Layer 2: Twisted roots
+    ctx.save();
+    for (const r of bgRoots) {
+      ctx.beginPath();
+      ctx.moveTo(r.x1, r.y1);
+      ctx.bezierCurveTo(r.cx1, r.cy1, r.cx2, r.cy2, r.x2, r.y2);
+      ctx.strokeStyle = 'rgba(34, 20, 48, 0.75)';
+      ctx.lineWidth = r.width;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Layer 3: Giant glowing mushrooms
+    for (const m of bgMushrooms) {
+      const topY = m.y - m.height;
+      // Soft green bioluminescent halo
+      const halo = ctx.createRadialGradient(m.x, topY, 4, m.x, topY, m.capWidth * 1.6);
+      halo.addColorStop(0, 'rgba(82, 183, 136, 0.22)');
+      halo.addColorStop(1, 'rgba(82, 183, 136, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(m.x, topY, m.capWidth * 1.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Stem
+      ctx.beginPath();
+      ctx.moveTo(m.x - 6, m.y);
+      ctx.quadraticCurveTo(m.x - 3, m.y - m.height * 0.5, m.x - 4, topY);
+      ctx.lineTo(m.x + 4, topY);
+      ctx.quadraticCurveTo(m.x + 3, m.y - m.height * 0.5, m.x + 6, m.y);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(42, 32, 58, 0.85)';
+      ctx.fill();
+
+      // Cap
+      ctx.beginPath();
+      ctx.ellipse(m.x, topY, m.capWidth, m.capHeight, 0, Math.PI, 0);
+      ctx.closePath();
+      ctx.fillStyle = '#241738';
+      ctx.fill();
+      ctx.strokeStyle = m.hue;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Bioluminescent spots on cap
+      ctx.fillStyle = 'rgba(149, 213, 178, 0.75)';
+      ctx.beginPath();
+      ctx.arc(m.x - m.capWidth * 0.35, topY - m.capHeight * 0.35, 3, 0, Math.PI * 2);
+      ctx.arc(m.x + m.capWidth * 0.25, topY - m.capHeight * 0.45, 2.5, 0, Math.PI * 2);
+      ctx.arc(m.x, topY - m.capHeight * 0.6, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Layer 4: Glowing subterranean plants
+    for (const p of bgPlants) {
+      const sway = Math.sin(p.phase) * 4;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(p.scale, p.scale);
+      ctx.strokeStyle = 'rgba(82, 183, 136, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-6 + sway, -12, -10 + sway, -22);
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(6 + sway, -14, 10 + sway, -24);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(183, 228, 199, 0.8)';
+      ctx.beginPath();
+      ctx.arc(-10 + sway, -22, 2.5, 0, Math.PI * 2);
+      ctx.arc(10 + sway, -24, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // Subtle mycelium threads
     ctx.strokeStyle = 'rgba(116, 198, 157, 0.08)';
@@ -445,6 +606,15 @@
       ctx.lineTo(t.x2, t.y2);
     }
     ctx.stroke();
+
+    // Floating ambient spores
+    for (const s of ambientSpores) {
+      const alpha = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(s.phase));
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(149, 213, 178, ${alpha})`;
+      ctx.fill();
+    }
 
     if (!player) return;
 
@@ -459,13 +629,13 @@
     ctx.stroke();
     ctx.restore();
 
-    // Rocks
+    // Rocks with dark purple & bioluminescent rim
     for (const rock of rocks) {
       ctx.beginPath();
       ctx.arc(rock.x, rock.y, rock.radius, 0, Math.PI * 2);
-      ctx.fillStyle = '#1b2622';
+      ctx.fillStyle = '#1e1629';
       ctx.fill();
-      ctx.strokeStyle = '#2d4039';
+      ctx.strokeStyle = '#3b2b52';
       ctx.lineWidth = 2;
       ctx.stroke();
     }
