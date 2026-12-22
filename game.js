@@ -354,6 +354,22 @@
         { x: w * 0.62, y: h * 0.24, radius: 18, angle: 0 },
         { x: w * 0.84, y: exitNode.y, radius: 18, angle: Math.PI / 4 },
       ];
+    } else if (currentLevelIndex === 4) {
+      // Level 5: Abyssal Root Core — 7-prism epic final puzzle
+      lightSource = {
+        x: margin + 35,
+        y: h * 0.16,
+        angle: 0,
+      };
+      prisms = [
+        { x: w * 0.20, y: h * 0.16, radius: 18, angle: Math.PI / 2 },
+        { x: w * 0.20, y: h * 0.82, radius: 18, angle: 0 },
+        { x: w * 0.40, y: h * 0.82, radius: 18, angle: -Math.PI / 2 },
+        { x: w * 0.40, y: h * 0.28, radius: 18, angle: 0 },
+        { x: w * 0.62, y: h * 0.28, radius: 18, angle: Math.PI / 2 },
+        { x: w * 0.62, y: h * 0.72, radius: 18, angle: -Math.PI / 4 },
+        { x: w * 0.85, y: exitNode.y, radius: 18, angle: Math.PI / 4 },
+      ];
     } else {
       lightSource = {
         x: margin + 30,
@@ -752,9 +768,10 @@
       }
     }
 
-    // Unlock exit node when all spores are gathered, safe corridor beam is aligned, and (Level 2+) hyphae network is active
+    // Unlock exit node when all spores are gathered, safe corridor beam is aligned, and hyphae network is active
+    const requiredHyphae = currentLevelIndex === 0 ? 0 : currentLevelIndex === 4 ? 5 : 3;
     const activeHyphaeCount = hyphaeLinks.filter((l) => l.active).length;
-    const hyphaeReady = currentLevelIndex === 0 || activeHyphaeCount >= 3;
+    const hyphaeReady = activeHyphaeCount >= requiredHyphae;
     exitNode.unlocked = player.collected >= cfg.sporeCount && beamReachedExit && hyphaeReady;
 
     // Update patrolling fungal sentries & detection zones
@@ -1134,8 +1151,9 @@
     // Clear on-screen objective banner
     if (gameState === STATE.PLAYING) {
       const sporesDone = player.collected >= cfg.sporeCount;
+      const requiredHyphae = currentLevelIndex === 0 ? 0 : currentLevelIndex === 4 ? 5 : 3;
       const activeHyphaeCount = hyphaeLinks.filter((l) => l.active).length;
-      const hyphaePart = currentLevelIndex >= 1 ? `  •  Hyphae ${Math.min(activeHyphaeCount, 3)}/3 ${activeHyphaeCount >= 3 ? '✓' : ''}` : '';
+      const hyphaePart = requiredHyphae > 0 ? `  •  Hyphae ${Math.min(activeHyphaeCount, requiredHyphae)}/${requiredHyphae} ${activeHyphaeCount >= requiredHyphae ? '✓' : ''}` : '';
       const objText = exitNode.unlocked
         ? 'OBJECTIVE COMPLETE: Enter the glowing Root Node!'
         : `OBJECTIVE: Spores ${player.collected}/${cfg.sporeCount} ${sporesDone ? '✓' : ''}${hyphaePart}  •  Align Prism Beam ${beamReachedExit ? '✓' : '(Click / E)'}`;
