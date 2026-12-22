@@ -127,6 +127,9 @@
   let hyphaeLinks = [];
   let beamReachedExit = false;
   let sporeTraps = [];
+  let empTimer = 0;
+  let empWarning = false;
+  let empActive = false;
 
   function resizeCanvas() {
     view.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -334,6 +337,21 @@
         { x: w * 0.42, y: h * 0.36, radius: 18, angle: 0 },
         { x: w * 0.82, y: exitNode.y, radius: 18, angle: Math.PI / 4 },
       ];
+    } else if (currentLevelIndex === 3) {
+      // Level 4: Basalt Fissures — 6-prism electrical fungal puzzle
+      lightSource = {
+        x: margin + 35,
+        y: h * 0.20,
+        angle: 0,
+      };
+      prisms = [
+        { x: w * 0.22, y: h * 0.20, radius: 18, angle: Math.PI / 2 },
+        { x: w * 0.22, y: h * 0.78, radius: 18, angle: 0 },
+        { x: w * 0.46, y: h * 0.78, radius: 18, angle: -Math.PI / 4 },
+        { x: w * 0.62, y: h * 0.50, radius: 18, angle: -Math.PI / 2 },
+        { x: w * 0.62, y: h * 0.24, radius: 18, angle: 0 },
+        { x: w * 0.84, y: exitNode.y, radius: 18, angle: Math.PI / 4 },
+      ];
     } else {
       lightSource = {
         x: margin + 30,
@@ -473,6 +491,9 @@
 
     pulseTimer = 0;
     pulseCooldown = 0;
+    empTimer = 0;
+    empWarning = false;
+    empActive = false;
     updateHUD();
   }
 
@@ -644,6 +665,16 @@
     // Update glowing plants sway
     for (const p of bgPlants) {
       p.phase += dt * 1.8;
+    }
+
+    // Periodic EMP warning & surge in Level 4+
+    if (currentLevelIndex >= 3) {
+      empTimer = (empTimer + dt) % 7.5;
+      empWarning = empTimer >= 4.8 && empTimer < 6.3;
+      empActive = empTimer >= 6.3;
+    } else {
+      empWarning = false;
+      empActive = false;
     }
 
     // Periscope sonar pulse
@@ -1014,6 +1045,26 @@
 
     // End camera transform
     ctx.restore();
+
+    // Periodic EMP warning & electrical surge overlay (Level 4+)
+    if (gameState === STATE.PLAYING && (empWarning || empActive)) {
+      ctx.save();
+      ctx.strokeStyle = empActive
+        ? 'rgba(130, 200, 255, 0.75)'
+        : 'rgba(255, 209, 102, 0.65)';
+      ctx.lineWidth = empActive ? 6 : 3;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+
+      ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = empActive ? '#90e0ef' : '#ffd166';
+      ctx.fillText(
+        empActive ? '⚡ EMP SURGE ACTIVE ⚡' : '⚠ EMP WARNING INCOMING ⚠',
+        w / 2,
+        74
+      );
+      ctx.restore();
+    }
 
     // Clear on-screen objective banner
     if (gameState === STATE.PLAYING) {
