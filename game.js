@@ -125,6 +125,7 @@
   let prisms = [];
   let lightSource = null;
   let hyphaeLinks = [];
+  let beamReachedExit = false;
 
   function resizeCanvas() {
     view.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -855,10 +856,14 @@
       ctx.moveTo(link.a.x, link.a.y);
       ctx.quadraticCurveTo(link.cx, link.cy, link.b.x, link.b.y);
       if (link.active) {
-        ctx.strokeStyle = 'rgba(82, 183, 136, 0.35)';
-        ctx.lineWidth = 10;
+        ctx.strokeStyle = beamReachedExit
+          ? 'rgba(82, 183, 136, 0.5)'
+          : 'rgba(230, 57, 70, 0.35)';
+        ctx.lineWidth = beamReachedExit ? 13 : 10;
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(183, 228, 199, 0.85)';
+        ctx.strokeStyle = beamReachedExit
+          ? 'rgba(183, 228, 199, 0.95)'
+          : 'rgba(255, 143, 163, 0.85)';
         ctx.lineWidth = 2.5;
         ctx.stroke();
       } else {
@@ -875,7 +880,8 @@
   function drawLightBeams(ctx) {
     if (!lightSource) return;
 
-    // Reset hyphae active states
+    // Reset hyphae active states & safe corridor flag
+    beamReachedExit = false;
     for (const link of hyphaeLinks) {
       link.active = false;
     }
@@ -925,6 +931,21 @@
         by = hitPrism.y;
         angle = hitPrism.angle;
       } else {
+        // Check if beam reaches exitNode destination
+        if (exitNode) {
+          const fx = bx - exitNode.x;
+          const fy = by - exitNode.y;
+          const b = 2 * (fx * dx + fy * dy);
+          const c = fx * fx + fy * fy - exitNode.radius * exitNode.radius;
+          const disc = b * b - 4 * c;
+          if (disc >= 0) {
+            const t = (-b - Math.sqrt(disc)) / 2;
+            if (t > 4 && t < closestT) {
+              closestT = t;
+              beamReachedExit = true;
+            }
+          }
+        }
         points.push({ x: bx + dx * closestT, y: by + dy * closestT });
         break;
       }
@@ -937,7 +958,7 @@
       }
     }
 
-    // Outer bioluminescent glow
+    // Outer bioluminescent glow (green for safe corridor, red for misaligned)
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
@@ -945,14 +966,27 @@
     for (let i = 1; i < points.length; i++) {
       ctx.lineTo(points[i].x, points[i].y);
     }
-    ctx.strokeStyle = 'rgba(82, 183, 136, 0.28)';
-    ctx.lineWidth = 12;
+    ctx.strokeStyle = beamReachedExit
+      ? 'rgba(82, 183, 136, 0.35)'
+      : 'rgba(230, 57, 70, 0.28)';
+    ctx.lineWidth = beamReachedExit ? 14 : 11;
     ctx.stroke();
 
     // Inner bright beam core
-    ctx.strokeStyle = 'rgba(216, 243, 220, 0.9)';
+    ctx.strokeStyle = beamReachedExit
+      ? 'rgba(216, 243, 220, 0.95)'
+      : 'rgba(255, 143, 163, 0.9)';
     ctx.lineWidth = 3;
     ctx.stroke();
+
+    // Destination feedback ring at beam endpoint
+    const endPt = points[points.length - 1];
+    ctx.beginPath();
+    ctx.arc(endPt.x, endPt.y, beamReachedExit ? 14 : 8, 0, Math.PI * 2);
+    ctx.fillStyle = beamReachedExit
+      ? 'rgba(82, 183, 136, 0.45)'
+      : 'rgba(230, 57, 70, 0.5)';
+    ctx.fill();
     ctx.restore();
   }
 
