@@ -19,6 +19,9 @@
   const btnRestart = document.getElementById('btn-restart');
   const btnSound = document.getElementById('btn-sound');
   const btnMenu = document.getElementById('btn-menu');
+  const btnLevelSelect = document.getElementById('btn-level-select');
+  const levelGrid = document.getElementById('level-grid');
+  const btnBackMenu = document.getElementById('btn-back-menu');
 
   // Game States
   const STATE = {
@@ -623,7 +626,46 @@
     overlaySubtitle.textContent = subtitle;
     overlayBtn.textContent = btnText;
     overlayBtn.classList.toggle('hidden', isPause);
+    btnLevelSelect.classList.toggle('hidden', isPause || gameState !== STATE.MENU);
+    levelGrid.classList.add('hidden');
+    btnBackMenu.classList.add('hidden');
     pauseActions.classList.toggle('hidden', !isPause);
+    overlay.classList.remove('hidden');
+  }
+
+  function showLevelSelect() {
+    overlayTitle.textContent = 'SELECT STRATUM';
+    overlaySubtitle.textContent = `Best Score: ${highScore}`;
+    overlayBtn.classList.add('hidden');
+    btnLevelSelect.classList.add('hidden');
+    pauseActions.classList.add('hidden');
+    levelGrid.innerHTML = '';
+
+    LEVELS.forEach((lvl, idx) => {
+      const isUnlocked = idx <= unlockedLevel;
+      const isCompleted = completedLevels.has(lvl.id);
+      const card = document.createElement('button');
+      card.className = `level-card${isUnlocked ? '' : ' locked'}`;
+      card.disabled = !isUnlocked;
+
+      const status = isCompleted ? '✓ CLEARED' : isUnlocked ? 'UNLOCKED' : '🔒 LOCKED';
+      card.innerHTML = `
+        <span class="level-card-title">${lvl.id}. ${lvl.name}</span>
+        <span class="level-card-meta">${status}</span>
+      `;
+      if (isUnlocked) {
+        card.addEventListener('click', () => {
+          initLevel(idx);
+          gameState = STATE.PLAYING;
+          hud.classList.remove('hidden');
+          hideOverlay();
+        });
+      }
+      levelGrid.appendChild(card);
+    });
+
+    levelGrid.classList.remove('hidden');
+    btnBackMenu.classList.remove('hidden');
     overlay.classList.remove('hidden');
   }
 
@@ -1783,6 +1825,16 @@
   btnMenu.addEventListener('click', () => {
     gameState = STATE.MENU;
     hud.classList.add('hidden');
+    showOverlay(
+      'MYCELLIUM PERISCOPE',
+      'Navigate the subterranean fungal network. Gather bioluminescent spores and reach the root node.',
+      unlockedLevel > 0 ? `CONTINUE STRATUM ${unlockedLevel + 1}` : 'DIVE INTO SOIL'
+    );
+  });
+
+  btnLevelSelect.addEventListener('click', showLevelSelect);
+
+  btnBackMenu.addEventListener('click', () => {
     showOverlay(
       'MYCELLIUM PERISCOPE',
       'Navigate the subterranean fungal network. Gather bioluminescent spores and reach the root node.',

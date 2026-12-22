@@ -153,6 +153,47 @@ html, body {
   box-shadow: 0 4px 14px rgba(82, 183, 136, 0.2);
 }
 
+.level-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 10px;
+  text-align: left;
+}
+
+.level-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(82, 183, 136, 0.12);
+  border: 1px solid rgba(82, 183, 136, 0.35);
+  color: #d8f3dc;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.level-card:hover:not(.locked) {
+  background: rgba(82, 183, 136, 0.24);
+}
+
+.level-card.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-color: rgba(120, 120, 120, 0.25);
+}
+
+.level-card-title {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.level-card-meta {
+  font-size: 0.78rem;
+  color: #95d5b2;
+}
+
 .hidden {
   display: none !important;
 }
