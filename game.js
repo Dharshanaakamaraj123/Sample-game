@@ -132,13 +132,58 @@
   let empWarning = false;
   let empActive = false;
   let lastUsedPrism = null;
+  const SAVE_KEY = 'mycellium_periscope_save_v1';
+
   let empTriggeredThisCycle = false;
   let autoAdvanceTimer = null;
   let totalScore = 0;
+  let highScore = 0;
+  let unlockedLevel = 0;
+  let completedLevels = new Set();
   let bonusCaches = [];
   let unlockedAchievements = new Set();
   let toastText = '';
   let toastTimer = 0;
+
+  function saveProgress() {
+    try {
+      const data = {
+        unlockedLevel,
+        completedLevels: Array.from(completedLevels),
+        totalScore,
+        highScore: Math.max(highScore, totalScore),
+        achievements: Array.from(unlockedAchievements),
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    } catch {
+      // Ignore storage errors (e.g. private browsing quota)
+    }
+  }
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (typeof data.unlockedLevel === 'number') {
+        unlockedLevel = Math.max(0, Math.min(LEVELS.length - 1, data.unlockedLevel));
+      }
+      if (Array.isArray(data.completedLevels)) {
+        completedLevels = new Set(data.completedLevels);
+      }
+      if (typeof data.totalScore === 'number') {
+        totalScore = data.totalScore;
+      }
+      if (typeof data.highScore === 'number') {
+        highScore = data.highScore;
+      }
+      if (Array.isArray(data.achievements)) {
+        unlockedAchievements = new Set(data.achievements);
+      }
+    } catch {
+      // Ignore malformed save data
+    }
+  }
 
   function resizeCanvas() {
     view.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -548,8 +593,10 @@
     if (unlockedAchievements.has(id)) return;
     unlockedAchievements.add(id);
     totalScore += bonusPts;
+    if (totalScore > highScore) highScore = totalScore;
     toastText = `🏆 ACHIEVEMENT: ${title} (+${bonusPts})`;
     toastTimer = 3.0;
+    saveProgress();
     updateHUD();
   }
 
@@ -573,10 +620,12 @@
   }
 
   function startGame() {
-    totalScore = 0;
-    unlockedAchievements.clear();
+    const startIdx = unlockedLevel > 0 ? unlockedLevel : 0;
+    if (startIdx === 0) {
+      totalScore = 0;
+    }
     toastTimer = 0;
-    initLevel(0);
+    initLevel(startIdx);
     gameState = STATE.PLAYING;
     hud.classList.remove('hidden');
     hideOverlay();
@@ -893,6 +942,13 @@
 
     // Check exit node
     if (exitNode.unlocked && dist(player, exitNode) < player.radius + exitNode.radius) {
+      completedLevels.add(cfg.id);
+      if (currentLevelIndex + 1 < LEVELS.length) {
+        unlockedLevel = Math.max(unlockedLevel, currentLevelIndex + 1);
+      }
+      if (totalScore > highScore) highScore = totalScore;
+      saveProgress();
+
       if (currentLevelIndex + 1 < LEVELS.length) {
         gameState = STATE.LEVEL_COMPLETE;
         showOverlay(
@@ -1643,6 +1699,14 @@
   });
 
   // Initialize
+  loadProgress();
+  if (unlockedLevel > 0 || completedLevels.size > 0 || highScore > 0) {
+    showOverlay(
+      'MYCELLIUM PERISCOPE',
+      `Welcome back! Stratum ${unlockedLevel + 1} unlocked • Best Score: ${highScore} • Achievements: ${unlockedAchievements.size}`,
+      `CONTINUE STRATUM ${unlockedLevel + 1}`
+    );
+  }
   resizeCanvas();
   requestAnimationFrame((t) => {
     lastTime = t;
