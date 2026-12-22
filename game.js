@@ -20,7 +20,9 @@
   const btnSound = document.getElementById('btn-sound');
   const btnMenu = document.getElementById('btn-menu');
   const btnLevelSelect = document.getElementById('btn-level-select');
+  const btnStats = document.getElementById('btn-stats');
   const levelGrid = document.getElementById('level-grid');
+  const statsPanel = document.getElementById('stats-panel');
   const btnBackMenu = document.getElementById('btn-back-menu');
 
   // Game States
@@ -152,6 +154,8 @@
   let unlockedAchievements = new Set();
   let toastText = '';
   let toastTimer = 0;
+  let totalPlaytime = 0;
+  let totalSporesCollected = 0;
   let levelFade = 0;
   let fxParticles = [];
   let soundEnabled = true;
@@ -163,6 +167,8 @@
         completedLevels: Array.from(completedLevels),
         totalScore,
         highScore: Math.max(highScore, totalScore),
+        totalPlaytime: Math.floor(totalPlaytime),
+        totalSporesCollected,
         achievements: Array.from(unlockedAchievements),
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(data));
@@ -187,6 +193,12 @@
       }
       if (typeof data.highScore === 'number') {
         highScore = data.highScore;
+      }
+      if (typeof data.totalPlaytime === 'number') {
+        totalPlaytime = data.totalPlaytime;
+      }
+      if (typeof data.totalSporesCollected === 'number') {
+        totalSporesCollected = data.totalSporesCollected;
       }
       if (Array.isArray(data.achievements)) {
         unlockedAchievements = new Set(data.achievements);
@@ -627,9 +639,69 @@
     overlayBtn.textContent = btnText;
     overlayBtn.classList.toggle('hidden', isPause);
     btnLevelSelect.classList.toggle('hidden', isPause || gameState !== STATE.MENU);
+    btnStats.classList.toggle('hidden', isPause || gameState !== STATE.MENU);
     levelGrid.classList.add('hidden');
+    statsPanel.classList.add('hidden');
     btnBackMenu.classList.add('hidden');
     pauseActions.classList.toggle('hidden', !isPause);
+    overlay.classList.remove('hidden');
+  }
+
+  function showStatsScreen() {
+    overlayTitle.textContent = 'STATS & ACHIEVEMENTS';
+    overlaySubtitle.textContent = 'Subterranean expedition progress';
+    overlayBtn.classList.add('hidden');
+    btnLevelSelect.classList.add('hidden');
+    btnStats.classList.add('hidden');
+    pauseActions.classList.add('hidden');
+    levelGrid.classList.add('hidden');
+
+    const mins = Math.floor(totalPlaytime / 60);
+    const secs = Math.floor(totalPlaytime % 60);
+    const timeStr = `${mins}m ${secs.toString().padStart(2, '0')}s`;
+    const pct = Math.round((completedLevels.size / LEVELS.length) * 100);
+
+    const allAchievements = [
+      { id: 'first_spore', icon: '🍄', title: 'First Spore Gathered (+50)' },
+      { id: 'hidden_path', icon: '✨', title: 'Hidden Path Explorer (+150)' },
+      { id: 'corridor_aligned', icon: '🔦', title: 'Safe Corridor Aligned (+100)' },
+    ];
+
+    statsPanel.innerHTML = `
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">⏱ PLAYTIME</div>
+          <div class="stat-value">${timeStr}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">🏆 HIGHEST SCORE</div>
+          <div class="stat-value">${highScore}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">🌿 SPORES COLLECTED</div>
+          <div class="stat-value">${totalSporesCollected}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">🗺 LEVELS (${completedLevels.size}/${LEVELS.length})</div>
+          <div class="stat-value">${pct}%</div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>
+      </div>
+      <div class="ach-list">
+        ${allAchievements
+          .map((a) => {
+            const done = unlockedAchievements.has(a.id);
+            return `<div class="ach-item${done ? '' : ' locked'}">
+              <span>${done ? a.icon : '🔒'} ${a.title}</span>
+              <span>${done ? '✓' : 'LOCKED'}</span>
+            </div>`;
+          })
+          .join('')}
+      </div>
+    `;
+
+    statsPanel.classList.remove('hidden');
+    btnBackMenu.classList.remove('hidden');
     overlay.classList.remove('hidden');
   }
 
@@ -638,6 +710,7 @@
     overlaySubtitle.textContent = `Best Score: ${highScore}`;
     overlayBtn.classList.add('hidden');
     btnLevelSelect.classList.add('hidden');
+    btnStats.classList.add('hidden');
     pauseActions.classList.add('hidden');
     levelGrid.innerHTML = '';
 
@@ -722,6 +795,7 @@
   function update(dt) {
     if (gameState !== STATE.PLAYING) return;
 
+    totalPlaytime += dt;
     const cfg = LEVELS[currentLevelIndex];
     const w = world.width;
     const h = world.height;
@@ -881,6 +955,7 @@
       if (!spore.collected && dist(player, spore) < player.radius + spore.radius + 4) {
         spore.collected = true;
         player.collected++;
+        totalSporesCollected++;
         totalScore += 100;
         spawnBurst(spore.x, spore.y, '#95d5b2', 10);
         unlockAchievement('first_spore', 'First Spore Gathered', 50);
@@ -1833,6 +1908,7 @@
   });
 
   btnLevelSelect.addEventListener('click', showLevelSelect);
+  btnStats.addEventListener('click', showStatsScreen);
 
   btnBackMenu.addEventListener('click', () => {
     showOverlay(

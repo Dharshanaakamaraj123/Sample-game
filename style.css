@@ -194,6 +194,73 @@ html, body {
   color: #95d5b2;
 }
 
+.stats-panel {
+  margin-top: 10px;
+  text-align: left;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.stat-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(82, 183, 136, 0.1);
+  border: 1px solid rgba(82, 183, 136, 0.25);
+}
+
+.stat-label {
+  font-size: 0.7rem;
+  color: #74c69d;
+  letter-spacing: 0.08em;
+}
+
+.stat-value {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #d8f3dc;
+  margin-top: 2px;
+}
+
+.progress-bar {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #40916c, #95d5b2);
+}
+
+.ach-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ach-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(82, 183, 136, 0.08);
+  border: 1px solid rgba(82, 183, 136, 0.22);
+  font-size: 0.84rem;
+}
+
+.ach-item.locked {
+  opacity: 0.48;
+}
+
 .hidden {
   display: none !important;
 }
