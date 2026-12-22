@@ -122,6 +122,8 @@
   let bgRoots = [];
   let bgPlants = [];
   let ambientSpores = [];
+  let prisms = [];
+  let lightSource = null;
 
   function resizeCanvas() {
     view.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -232,6 +234,24 @@
         vx: Math.cos(angle) * cfg.hazardSpeed,
         vy: Math.sin(angle) * cfg.hazardSpeed,
         radius: 13,
+      });
+    }
+
+    // Interactive rotating prism stalks & bioluminescent light source
+    lightSource = {
+      x: margin + 30,
+      y: h * 0.25,
+      angle: 0,
+    };
+
+    prisms = [];
+    const prismCount = Math.min(3 + currentLevelIndex, 6);
+    for (let i = 0; i < prismCount; i++) {
+      prisms.push({
+        x: randRange(w * 0.25, w * 0.8),
+        y: randRange(margin + 60, h - margin - 60),
+        radius: 18,
+        angle: Math.floor(Math.random() * 8) * (Math.PI / 4),
       });
     }
 
@@ -425,10 +445,11 @@
       player.vy = 0;
     }
 
-    // Solid collision detection with rocks & mushroom trunks (2-pass for glitch-free sliding)
+    // Solid collision detection with rocks, mushroom trunks & prism stalks (2-pass for glitch-free sliding)
     const solidObjects = [
       ...rocks,
       ...bgMushrooms.map((m) => ({ x: m.x, y: m.y - 6, radius: 10 })),
+      ...prisms,
     ];
     for (let pass = 0; pass < 2; pass++) {
       for (const obj of solidObjects) {
@@ -716,10 +737,147 @@
       ctx.stroke();
     }
 
+    // Glowing light beams traced through prism stalks
+    drawLightBeams(ctx);
+
+    // Interactive rotating prism stalks
+    for (const prism of prisms) {
+      drawPrismStalk(ctx, prism);
+    }
+
     // Cute Explorer Character with walking animation
     drawCuteExplorer(ctx, player);
 
     // End camera transform
+    ctx.restore();
+  }
+
+  function rotateNearestPrism(dir) {
+    if (!player || prisms.length === 0) return;
+    let nearest = null;
+    let minD = 95;
+    for (const p of prisms) {
+      const d = dist(player, p);
+      if (d < minD) {
+        minD = d;
+        nearest = p;
+      }
+    }
+    if (nearest) {
+      nearest.angle += dir * (Math.PI / 4);
+    }
+  }
+
+  function drawPrismStalk(ctx, p) {
+    const nearPlayer = player && dist(player, p) < 95;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    // Interaction highlight ring when player is close
+    if (nearPlayer) {
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius + 7, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(149, 213, 178, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Stalk base
+    ctx.beginPath();
+    ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+    ctx.fillStyle = '#1d2d2a';
+    ctx.fill();
+    ctx.strokeStyle = '#52b788';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Rotating crystal prism head
+    ctx.rotate(p.angle);
+    ctx.beginPath();
+    ctx.moveTo(p.radius - 2, 0);
+    ctx.lineTo(-8, -10);
+    ctx.lineTo(-4, 0);
+    ctx.lineTo(-8, 10);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(183, 228, 199, 0.85)';
+    ctx.fill();
+    ctx.strokeStyle = '#d8f3dc';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawLightBeams(ctx) {
+    if (!lightSource) return;
+
+    // Draw emitter node
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(lightSource.x, lightSource.y, 10, 0, Math.PI * 2);
+    ctx.fillStyle = '#b7e4c7';
+    ctx.fill();
+
+    let bx = lightSource.x;
+    let by = lightSource.y;
+    let angle = lightSource.angle;
+    const visited = new Set();
+
+    const points = [{ x: bx, y: by }];
+
+    for (let bounce = 0; bounce < 10; bounce++) {
+      const dx = Math.cos(angle);
+      const dy = Math.sin(angle);
+      let closestT = 2200;
+      let hitPrism = null;
+
+      for (const p of prisms) {
+        if (visited.has(p)) continue;
+        const fx = bx - p.x;
+        const fy = by - p.y;
+        const b = 2 * (fx * dx + fy * dy);
+        const c = fx * fx + fy * fy - p.radius * p.radius;
+        const disc = b * b - 4 * c;
+        if (disc >= 0) {
+          const t = (-b - Math.sqrt(disc)) / 2;
+          if (t > 4 && t < closestT) {
+            closestT = t;
+            hitPrism = p;
+          }
+        }
+      }
+
+      if (hitPrism) {
+        points.push({ x: hitPrism.x, y: hitPrism.y });
+        visited.add(hitPrism);
+        bx = hitPrism.x;
+        by = hitPrism.y;
+        angle = hitPrism.angle;
+      } else {
+        points.push({ x: bx + dx * closestT, y: by + dy * closestT });
+        break;
+      }
+    }
+
+    // Outer bioluminescent glow
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) {
+      ctx.lineTo(points[i].x, points[i].y);
+    }
+    ctx.strokeStyle = 'rgba(82, 183, 136, 0.28)';
+    ctx.lineWidth = 12;
+    ctx.stroke();
+
+    // Inner bright beam core
+    ctx.strokeStyle = 'rgba(216, 243, 220, 0.9)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -837,6 +995,24 @@
     if (e.code === 'Space' && gameState === STATE.PLAYING && pulseCooldown <= 0) {
       pulseTimer = 0.8;
       pulseCooldown = 1.6;
+    }
+
+    if (gameState === STATE.PLAYING) {
+      if (e.code === 'KeyE') rotateNearestPrism(1);
+      if (e.code === 'KeyQ') rotateNearestPrism(-1);
+    }
+  });
+
+  canvas.addEventListener('click', (e) => {
+    if (gameState !== STATE.PLAYING) return;
+    const rect = canvas.getBoundingClientRect();
+    const worldX = e.clientX - rect.left + camera.x;
+    const worldY = e.clientY - rect.top + camera.y;
+    for (const p of prisms) {
+      if (Math.hypot(worldX - p.x, worldY - p.y) <= p.radius + 14) {
+        p.angle += Math.PI / 4;
+        break;
+      }
     }
   });
 
