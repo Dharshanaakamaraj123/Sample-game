@@ -7,6 +7,7 @@
   const hud = document.getElementById('hud');
   const hudLevel = document.getElementById('hud-level');
   const hudSpores = document.getElementById('hud-spores');
+  const hudScore = document.getElementById('hud-score');
   const hudHealth = document.getElementById('hud-health');
 
   const overlay = document.getElementById('overlay');
@@ -133,6 +134,11 @@
   let lastUsedPrism = null;
   let empTriggeredThisCycle = false;
   let autoAdvanceTimer = null;
+  let totalScore = 0;
+  let bonusCaches = [];
+  let unlockedAchievements = new Set();
+  let toastText = '';
+  let toastTimer = 0;
 
   function resizeCanvas() {
     view.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -510,6 +516,24 @@
       }
     }
 
+    // Hidden bonus path caches (golden spores in outer corners/alcoves)
+    bonusCaches = [
+      {
+        x: randRange(w * 0.12, w * 0.22),
+        y: randRange(h * 0.78, h * 0.90),
+        radius: 11,
+        collected: false,
+        phase: 0,
+      },
+      {
+        x: randRange(w * 0.78, w * 0.90),
+        y: randRange(h * 0.10, h * 0.22),
+        radius: 11,
+        collected: false,
+        phase: Math.PI,
+      },
+    ];
+
     pulseTimer = 0;
     pulseCooldown = 0;
     empTimer = 0;
@@ -520,10 +544,20 @@
     updateHUD();
   }
 
+  function unlockAchievement(id, title, bonusPts) {
+    if (unlockedAchievements.has(id)) return;
+    unlockedAchievements.add(id);
+    totalScore += bonusPts;
+    toastText = `🏆 ACHIEVEMENT: ${title} (+${bonusPts})`;
+    toastTimer = 3.0;
+    updateHUD();
+  }
+
   function updateHUD() {
     const cfg = LEVELS[currentLevelIndex];
     hudLevel.textContent = `${cfg.id} / ${LEVELS.length}`;
     hudSpores.textContent = `${player.collected} / ${cfg.sporeCount}`;
+    hudScore.textContent = `${totalScore}`;
     hudHealth.textContent = `${Math.max(0, Math.ceil(player.health))}%`;
   }
 
@@ -539,6 +573,9 @@
   }
 
   function startGame() {
+    totalScore = 0;
+    unlockedAchievements.clear();
+    toastTimer = 0;
     initLevel(0);
     gameState = STATE.PLAYING;
     hud.classList.remove('hidden');
@@ -736,8 +773,28 @@
       if (!spore.collected && dist(player, spore) < player.radius + spore.radius + 4) {
         spore.collected = true;
         player.collected++;
+        totalScore += 100;
+        unlockAchievement('first_spore', 'First Spore Gathered', 50);
         updateHUD();
       }
+    }
+
+    // Collect hidden bonus path caches
+    for (const cache of bonusCaches) {
+      cache.phase += dt * 4;
+      if (!cache.collected && dist(player, cache) < player.radius + cache.radius + 4) {
+        cache.collected = true;
+        totalScore += 250;
+        unlockAchievement('hidden_path', 'Hidden Path Explorer', 150);
+        updateHUD();
+      }
+    }
+
+    if (beamReachedExit) {
+      unlockAchievement('corridor_aligned', 'Safe Corridor Aligned', 100);
+    }
+    if (toastTimer > 0) {
+      toastTimer = Math.max(0, toastTimer - dt);
     }
 
     // Update moving dormant spore dead-ends with timed activation
@@ -997,6 +1054,21 @@
       ctx.stroke();
     }
 
+    // Hidden bonus path caches (golden bioluminescent spores)
+    for (const cache of bonusCaches) {
+      if (cache.collected) continue;
+      const glow = 0.65 + 0.35 * Math.sin(cache.phase);
+      ctx.beginPath();
+      ctx.arc(cache.x, cache.y, cache.radius, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 209, 102, ${glow})`;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cache.x, cache.y, cache.radius + 6, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255, 209, 102, ${glow * 0.5})`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
     // Spores
     for (const spore of spores) {
       if (spore.collected) continue;
@@ -1183,6 +1255,24 @@
       ctx.fill();
       ctx.fillStyle = exitNode.unlocked ? '#95d5b2' : '#d8f3dc';
       ctx.fillText(objText, w / 2, h - 25);
+      ctx.restore();
+    }
+
+    // Achievement reward toast
+    if (gameState === STATE.PLAYING && toastTimer > 0) {
+      ctx.save();
+      ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      const tw = ctx.measureText(toastText).width;
+      ctx.fillStyle = 'rgba(16, 32, 27, 0.9)';
+      ctx.beginPath();
+      ctx.roundRect(w / 2 - tw / 2 - 18, 96, tw + 36, 30, 15);
+      ctx.fill();
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#ffd166';
+      ctx.fillText(toastText, w / 2, 116);
       ctx.restore();
     }
   }
