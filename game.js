@@ -271,6 +271,39 @@
           angle: -Math.PI / 4, // Rotate to point right into exitNode
         },
       ];
+    } else if (currentLevelIndex === 1) {
+      // Level 2: Mycorrhizal Web — 4-prism multi-bounce puzzle
+      lightSource = {
+        x: margin + 40,
+        y: h * 0.22,
+        angle: 0,
+      };
+      prisms = [
+        {
+          x: w * 0.35,
+          y: h * 0.22,
+          radius: 18,
+          angle: Math.PI / 2,
+        },
+        {
+          x: w * 0.35,
+          y: h * 0.72,
+          radius: 18,
+          angle: -Math.PI / 4,
+        },
+        {
+          x: w * 0.65,
+          y: h * 0.42,
+          radius: 18,
+          angle: Math.PI / 4,
+        },
+        {
+          x: w * 0.78,
+          y: exitNode.y,
+          radius: 18,
+          angle: Math.PI / 2,
+        },
+      ];
     } else {
       lightSource = {
         x: margin + 30,
@@ -579,8 +612,10 @@
       }
     }
 
-    // Unlock exit node when all spores are gathered AND safe corridor beam is aligned
-    exitNode.unlocked = player.collected >= cfg.sporeCount && beamReachedExit;
+    // Unlock exit node when all spores are gathered, safe corridor beam is aligned, and (Level 2+) hyphae network is active
+    const activeHyphaeCount = hyphaeLinks.filter((l) => l.active).length;
+    const hyphaeReady = currentLevelIndex === 0 || activeHyphaeCount >= 3;
+    exitNode.unlocked = player.collected >= cfg.sporeCount && beamReachedExit && hyphaeReady;
 
     // Update patrolling fungal sentries & detection zones
     for (const sentry of hazards) {
@@ -895,9 +930,11 @@
     // Clear on-screen objective banner
     if (gameState === STATE.PLAYING) {
       const sporesDone = player.collected >= cfg.sporeCount;
+      const activeHyphaeCount = hyphaeLinks.filter((l) => l.active).length;
+      const hyphaePart = currentLevelIndex >= 1 ? `  •  Hyphae ${Math.min(activeHyphaeCount, 3)}/3 ${activeHyphaeCount >= 3 ? '✓' : ''}` : '';
       const objText = exitNode.unlocked
         ? 'OBJECTIVE COMPLETE: Enter the glowing Root Node!'
-        : `OBJECTIVE: Spores ${player.collected}/${cfg.sporeCount} ${sporesDone ? '✓' : ''}  •  Align Prism Beam to Root Node ${beamReachedExit ? '✓' : '(Click / E)'}`;
+        : `OBJECTIVE: Spores ${player.collected}/${cfg.sporeCount} ${sporesDone ? '✓' : ''}${hyphaePart}  •  Align Prism Beam ${beamReachedExit ? '✓' : '(Click / E)'}`;
 
       ctx.save();
       ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
