@@ -144,6 +144,8 @@
   let unlockedAchievements = new Set();
   let toastText = '';
   let toastTimer = 0;
+  let levelFade = 0;
+  let fxParticles = [];
 
   function saveProgress() {
     try {
@@ -586,6 +588,8 @@
     empActive = false;
     lastUsedPrism = null;
     empTriggeredThisCycle = false;
+    levelFade = 1.0;
+    fxParticles = [];
     updateHUD();
   }
 
@@ -823,6 +827,7 @@
         spore.collected = true;
         player.collected++;
         totalScore += 100;
+        spawnBurst(spore.x, spore.y, '#95d5b2', 10);
         unlockAchievement('first_spore', 'First Spore Gathered', 50);
         updateHUD();
       }
@@ -834,6 +839,7 @@
       if (!cache.collected && dist(player, cache) < player.radius + cache.radius + 4) {
         cache.collected = true;
         totalScore += 250;
+        spawnBurst(cache.x, cache.y, '#ffd166', 14);
         unlockAchievement('hidden_path', 'Hidden Path Explorer', 150);
         updateHUD();
       }
@@ -844,6 +850,18 @@
     }
     if (toastTimer > 0) {
       toastTimer = Math.max(0, toastTimer - dt);
+    }
+    if (levelFade > 0) {
+      levelFade = Math.max(0, levelFade - dt * 1.8);
+    }
+
+    // Update interactive burst particles
+    for (let i = fxParticles.length - 1; i >= 0; i--) {
+      const pt = fxParticles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) fxParticles.splice(i, 1);
     }
 
     // Update moving dormant spore dead-ends with timed activation
@@ -1260,11 +1278,30 @@
       drawPrismStalk(ctx, prism);
     }
 
+    // Interactive burst particles
+    for (const pt of fxParticles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fillStyle = pt.color;
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Cute Explorer Character with walking animation
     drawCuteExplorer(ctx, player);
 
     // End camera transform
     ctx.restore();
+
+    // Smooth level fade-in transition
+    if (levelFade > 0) {
+      ctx.save();
+      ctx.fillStyle = `rgba(5, 8, 7, ${levelFade})`;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
 
     // Periodic EMP warning & electrical surge overlay (Level 4+)
     if (gameState === STATE.PLAYING && (empWarning || empActive)) {
@@ -1330,6 +1367,23 @@
       ctx.fillStyle = '#ffd166';
       ctx.fillText(toastText, w / 2, 116);
       ctx.restore();
+    }
+  }
+
+  function spawnBurst(x, y, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + randRange(-0.2, 0.2);
+      const spd = randRange(40, 110);
+      fxParticles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        r: randRange(2, 4),
+        color,
+        life: 0.45,
+        maxLife: 0.45,
+      });
     }
   }
 
