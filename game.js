@@ -24,7 +24,7 @@
     VICTORY: 'VICTORY',
   };
 
-  // 5 Playable Levels Architecture
+  // 5 Playable Levels Architecture (balanced progression)
   const LEVELS = [
     {
       id: 1,
@@ -34,7 +34,7 @@
       sporeCount: 4,
       hazardCount: 1,
       rockCount: 3,
-      hazardSpeed: 45,
+      hazardSpeed: 42,
       visionRadius: 210,
     },
     {
@@ -43,9 +43,9 @@
       bgTop: '#0b1818',
       bgBottom: '#102826',
       sporeCount: 6,
-      hazardCount: 5,
+      hazardCount: 4,
       rockCount: 6,
-      hazardSpeed: 75,
+      hazardSpeed: 68,
       visionRadius: 190,
     },
     {
@@ -54,9 +54,9 @@
       bgTop: '#12161f',
       bgBottom: '#1a2230',
       sporeCount: 7,
-      hazardCount: 6,
+      hazardCount: 5,
       rockCount: 8,
-      hazardSpeed: 95,
+      hazardSpeed: 88,
       visionRadius: 175,
     },
     {
@@ -65,9 +65,9 @@
       bgTop: '#16111c',
       bgBottom: '#23192d',
       sporeCount: 8,
-      hazardCount: 8,
+      hazardCount: 7,
       rockCount: 9,
-      hazardSpeed: 115,
+      hazardSpeed: 105,
       visionRadius: 160,
     },
     {
@@ -76,9 +76,9 @@
       bgTop: '#1b0f14',
       bgBottom: '#2c1620',
       sporeCount: 10,
-      hazardCount: 10,
+      hazardCount: 8,
       rockCount: 10,
-      hazardSpeed: 135,
+      hazardSpeed: 122,
       visionRadius: 150,
     },
   ];
@@ -694,15 +694,18 @@
       p.phase += dt * 1.8;
     }
 
-    // Periodic EMP warning & surge in Level 4+
+    // Periodic EMP warning & surge in Level 4+ (9.0s cycle in L4, 7.5s in L5)
     if (currentLevelIndex >= 3) {
+      const empCycle = currentLevelIndex === 3 ? 9.0 : 7.5;
+      const warnStart = empCycle - 2.7;
+      const surgeStart = empCycle - 1.2;
       const prevTimer = empTimer;
-      empTimer = (empTimer + dt) % 7.5;
+      empTimer = (empTimer + dt) % empCycle;
       if (empTimer < prevTimer) {
         empTriggeredThisCycle = false;
       }
-      empWarning = empTimer >= 4.8 && empTimer < 6.3;
-      empActive = empTimer >= 6.3;
+      empWarning = empTimer >= warnStart && empTimer < surgeStart;
+      empActive = empTimer >= surgeStart;
 
       if (empActive && !empTriggeredThisCycle) {
         empTriggeredThisCycle = true;
@@ -743,11 +746,11 @@
       trap.x = trap.baseX + Math.cos(trap.phase) * trap.ampX;
       trap.y = trap.baseY + Math.sin(trap.phase * 0.73 + 1.1) * trap.ampY;
 
-      // Timed activation cycle: DORMANT (2.2s) -> WARNING (1.2s) -> ACTIVE (2.1s)
+      // Timed activation cycle: DORMANT (2.2s) -> WARNING (1.4s) -> ACTIVE (1.9s)
       trap.cycleTimer = (trap.cycleTimer + dt) % 5.5;
       if (trap.cycleTimer < 2.2) {
         trap.state = 'DORMANT';
-      } else if (trap.cycleTimer < 3.4) {
+      } else if (trap.cycleTimer < 3.6) {
         trap.state = 'WARNING';
       } else {
         trap.state = 'ACTIVE';
@@ -1147,7 +1150,9 @@
       ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = empActive ? '#90e0ef' : '#ffd166';
-      const empCountdown = Math.max(0, 6.3 - empTimer).toFixed(1);
+      const empCycle = currentLevelIndex === 3 ? 9.0 : 7.5;
+      const surgeStart = empCycle - 1.2;
+      const empCountdown = Math.max(0, surgeStart - empTimer).toFixed(1);
       ctx.fillText(
         empActive
           ? '⚡ EMP SURGE: LAST PRISM LOCKED ⚡'
