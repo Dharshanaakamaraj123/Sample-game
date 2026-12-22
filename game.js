@@ -136,12 +136,19 @@
     player = {
       x: margin + 20,
       y: h / 2,
-      radius: 14,
-      speed: 230,
+      vx: 0,
+      vy: 0,
+      radius: 16,
+      maxSpeed: 240,
+      accel: 1600,
+      friction: 10,
       health: 100,
       invulnTimer: 0,
       collected: 0,
       angle: 0,
+      facing: 1,
+      walkPhase: 0,
+      isMoving: false,
     };
 
     exitNode = {
@@ -278,7 +285,7 @@
     const w = view.width;
     const h = view.height;
 
-    // Movement input
+    // Smooth movement input with acceleration & friction
     let dx = 0;
     let dy = 0;
     if (keys.has('ArrowUp') || keys.has('KeyW')) dy -= 1;
@@ -290,23 +297,69 @@
       const len = Math.hypot(dx, dy);
       dx /= len;
       dy /= len;
-      player.x += dx * player.speed * dt;
-      player.y += dy * player.speed * dt;
+      player.vx += dx * player.accel * dt;
+      player.vy += dy * player.accel * dt;
       player.angle = Math.atan2(dy, dx);
+      if (dx !== 0) player.facing = dx > 0 ? 1 : -1;
+      player.isMoving = true;
+    } else {
+      player.isMoving = false;
     }
 
-    // Clamp player to bounds
-    player.x = Math.max(player.radius, Math.min(w - player.radius, player.x));
-    player.y = Math.max(player.radius, Math.min(h - player.radius, player.y));
+    // Apply damping
+    const damp = Math.exp(-player.friction * dt);
+    player.vx *= damp;
+    player.vy *= damp;
 
-    // Resolve rock collisions
+    // Clamp max speed
+    const speed = Math.hypot(player.vx, player.vy);
+    if (speed > player.maxSpeed) {
+      player.vx = (player.vx / speed) * player.maxSpeed;
+      player.vy = (player.vy / speed) * player.maxSpeed;
+    }
+
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+
+    // Advance walking animation
+    if (speed > 12) {
+      player.walkPhase += dt * (speed * 0.065);
+    } else {
+      player.walkPhase = 0;
+    }
+
+    // Boundary restrictions
+    if (player.x < player.radius) {
+      player.x = player.radius;
+      player.vx = 0;
+    } else if (player.x > w - player.radius) {
+      player.x = w - player.radius;
+      player.vx = 0;
+    }
+    if (player.y < player.radius) {
+      player.y = player.radius;
+      player.vy = 0;
+    } else if (player.y > h - player.radius) {
+      player.y = h - player.radius;
+      player.vy = 0;
+    }
+
+    // Resolve rock collisions with smooth sliding
     for (const rock of rocks) {
       const d = dist(player, rock);
       const minDist = player.radius + rock.radius;
       if (d < minDist && d > 0) {
+        const nx = (player.x - rock.x) / d;
+        const ny = (player.y - rock.y) / d;
         const overlap = minDist - d;
-        player.x += ((player.x - rock.x) / d) * overlap;
-        player.y += ((player.y - rock.y) / d) * overlap;
+        player.x += nx * overlap;
+        player.y += ny * overlap;
+
+        const dot = player.vx * nx + player.vy * ny;
+        if (dot < 0) {
+          player.vx -= dot * nx;
+          player.vy -= dot * ny;
+        }
       }
     }
 
@@ -454,24 +507,90 @@
       ctx.stroke();
     }
 
-    // Player probe
+    // Cute Explorer Character with walking animation
+    drawCuteExplorer(ctx, player);
+  }
+
+  function drawCuteExplorer(ctx, p) {
+    const bob = p.isMoving ? Math.abs(Math.sin(p.walkPhase)) * 2.5 : 0;
+    const leftFootOffset = Math.sin(p.walkPhase) * 4.5;
+    const rightFootOffset = -Math.sin(p.walkPhase) * 4.5;
+
     ctx.save();
-    ctx.translate(player.x, player.y);
-    ctx.rotate(player.angle);
-    if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 10) % 2 === 0) {
+    ctx.translate(p.x, p.y);
+    if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 10) % 2 === 0) {
       ctx.globalAlpha = 0.45;
     }
+
+    // Soft ground shadow
     ctx.beginPath();
-    ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+    ctx.ellipse(0, p.radius - 1, 11, 4.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.fill();
+
+    // Animated walking feet
+    ctx.fillStyle = '#2d6a4f';
+    ctx.beginPath();
+    ctx.ellipse(-5, p.radius - 3 + leftFootOffset * 0.4, 4.2, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(5, p.radius - 3 + rightFootOffset * 0.4, 4.2, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Body bobbing
+    ctx.translate(0, -bob);
+
+    // Spore-tank backpack
+    ctx.fillStyle = '#40916c';
+    ctx.beginPath();
+    ctx.roundRect(-p.facing * 12 - 4, -5, 8, 13, 3);
+    ctx.fill();
+
+    // Cute rounded explorer body / suit
+    ctx.beginPath();
+    ctx.arc(0, 2, 11, 0, Math.PI * 2);
+    ctx.fillStyle = '#74c69d';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#1b4332';
+    ctx.stroke();
+
+    // Explorer head / hood
+    ctx.beginPath();
+    ctx.arc(0, -5, 9.5, 0, Math.PI * 2);
     ctx.fillStyle = '#d8f3dc';
     ctx.fill();
+    ctx.stroke();
+
+    // Cute eyes looking in facing direction
+    const eyeOffsetX = p.facing * 2.5;
+    ctx.fillStyle = '#081c15';
     ctx.beginPath();
-    ctx.moveTo(player.radius + 6, 0);
-    ctx.lineTo(4, -6);
-    ctx.lineTo(4, 6);
-    ctx.closePath();
-    ctx.fillStyle = '#52b788';
+    ctx.arc(eyeOffsetX - 3, -5, 1.7, 0, Math.PI * 2);
+    ctx.arc(eyeOffsetX + 3, -5, 1.7, 0, Math.PI * 2);
     ctx.fill();
+
+    // Rosy cheeks
+    ctx.fillStyle = 'rgba(255, 143, 163, 0.55)';
+    ctx.beginPath();
+    ctx.arc(eyeOffsetX - 5.2, -3, 1.6, 0, Math.PI * 2);
+    ctx.arc(eyeOffsetX + 5.2, -3, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Periscope / glowing fungal antenna on top
+    ctx.strokeStyle = '#52b788';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -14);
+    ctx.lineTo(0, -20);
+    ctx.lineTo(p.facing * 4, -20);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(p.facing * 4.5, -20, 2.8, 0, Math.PI * 2);
+    ctx.fillStyle = '#b7e4c7';
+    ctx.fill();
+
     ctx.restore();
   }
 
