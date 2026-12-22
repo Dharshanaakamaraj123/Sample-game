@@ -126,6 +126,7 @@
   let lightSource = null;
   let hyphaeLinks = [];
   let beamReachedExit = false;
+  let sporeTraps = [];
 
   function resizeCanvas() {
     view.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -185,23 +186,38 @@
       unlocked: false,
     };
 
-    // Generate static rock obstacles
+    // Generate static rock obstacles (or fungal maze for Level 3)
     rocks = [];
-    for (let i = 0; i < cfg.rockCount; i++) {
-      let rock;
-      let attempts = 0;
-      do {
-        rock = {
-          x: randRange(margin + 80, w - margin - 80),
-          y: randRange(margin + 20, h - margin - 20),
-          radius: randRange(20, 38),
-        };
-        attempts++;
-      } while (
-        attempts < 25 &&
-        (dist(rock, player) < 90 || dist(rock, exitNode) < 90)
-      );
-      rocks.push(rock);
+    if (currentLevelIndex === 2) {
+      // Level 3: Fungal maze walls & dead-end pockets
+      const mazeWalls = [
+        { x: w * 0.28, y: h * 0.25, radius: 34 },
+        { x: w * 0.28, y: h * 0.42, radius: 34 },
+        { x: w * 0.28, y: h * 0.58, radius: 34 },
+        { x: w * 0.50, y: h * 0.72, radius: 36 },
+        { x: w * 0.50, y: h * 0.54, radius: 36 },
+        { x: w * 0.50, y: h * 0.20, radius: 32 },
+        { x: w * 0.72, y: h * 0.30, radius: 34 },
+        { x: w * 0.72, y: h * 0.48, radius: 34 },
+      ];
+      rocks.push(...mazeWalls);
+    } else {
+      for (let i = 0; i < cfg.rockCount; i++) {
+        let rock;
+        let attempts = 0;
+        do {
+          rock = {
+            x: randRange(margin + 80, w - margin - 80),
+            y: randRange(margin + 20, h - margin - 20),
+            radius: randRange(20, 38),
+          };
+          attempts++;
+        } while (
+          attempts < 25 &&
+          (dist(rock, player) < 90 || dist(rock, exitNode) < 90)
+        );
+        rocks.push(rock);
+      }
     }
 
     // Generate bioluminescent spores
@@ -303,6 +319,20 @@
           radius: 18,
           angle: Math.PI / 2,
         },
+      ];
+    } else if (currentLevelIndex === 2) {
+      // Level 3: Clay Aqueducts — 5-prism complex maze puzzle
+      lightSource = {
+        x: margin + 35,
+        y: h * 0.18,
+        angle: 0,
+      };
+      prisms = [
+        { x: w * 0.20, y: h * 0.18, radius: 18, angle: Math.PI / 2 },
+        { x: w * 0.20, y: h * 0.80, radius: 18, angle: 0 },
+        { x: w * 0.42, y: h * 0.80, radius: 18, angle: -Math.PI / 2 },
+        { x: w * 0.42, y: h * 0.36, radius: 18, angle: 0 },
+        { x: w * 0.82, y: exitNode.y, radius: 18, angle: Math.PI / 4 },
       ];
     } else {
       lightSource = {
@@ -420,6 +450,25 @@
         vy: randRange(-18, -5),
         phase: randRange(0, Math.PI * 2),
       });
+    }
+
+    // Moving spore traps (Level 3+ dead-end & corridor hazards)
+    sporeTraps = [];
+    if (currentLevelIndex >= 2) {
+      const trapCount = currentLevelIndex + 1;
+      for (let i = 0; i < trapCount; i++) {
+        sporeTraps.push({
+          baseX: randRange(w * 0.22, w * 0.82),
+          baseY: randRange(margin + 50, h - margin - 50),
+          x: 0,
+          y: 0,
+          ampX: randRange(30, 75),
+          ampY: randRange(25, 65),
+          phase: randRange(0, Math.PI * 2),
+          speed: randRange(1.6, 2.6),
+          radius: 14,
+        });
+      }
     }
 
     pulseTimer = 0;
@@ -609,6 +658,28 @@
         spore.collected = true;
         player.collected++;
         updateHUD();
+      }
+    }
+
+    // Update moving spore traps
+    for (const trap of sporeTraps) {
+      trap.phase += dt * trap.speed;
+      trap.x = trap.baseX + Math.cos(trap.phase) * trap.ampX;
+      trap.y = trap.baseY + Math.sin(trap.phase * 0.8) * trap.ampY;
+
+      if (player.invulnTimer <= 0 && dist(player, trap) < player.radius + trap.radius) {
+        player.health -= 20;
+        player.invulnTimer = 0.9;
+        updateHUD();
+        if (player.health <= 0) {
+          gameState = STATE.GAME_OVER;
+          showOverlay(
+            'PERISCOPE LOST',
+            `Your probe was overwhelmed by toxic spore traps in Stratum ${cfg.id}.`,
+            'RETRY'
+          );
+          return;
+        }
       }
     }
 
@@ -840,6 +911,23 @@
       ctx.strokeStyle = `rgba(82, 183, 136, ${glow * 0.45})`;
       ctx.lineWidth = 1.5;
       ctx.stroke();
+    }
+
+    // Moving spore traps
+    for (const trap of sporeTraps) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(trap.x, trap.y, trap.radius + 5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(230, 57, 70, 0.22)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(trap.x, trap.y, trap.radius, 0, Math.PI * 2);
+      ctx.fillStyle = '#9d0208';
+      ctx.fill();
+      ctx.strokeStyle = '#ff758f';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Patrolling fungal sentries with detection zones & animations
