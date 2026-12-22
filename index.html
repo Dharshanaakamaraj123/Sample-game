@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mycellium Periscope</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="game-canvas"></canvas>
+
+    <div id="hud" class="hidden">
+      <div class="hud-item">
+        <span class="hud-label">STRATUM</span>
+        <span id="hud-level" class="hud-value">1 / 5</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">SPORES</span>
+        <span id="hud-spores" class="hud-value">0 / 5</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">INTEGRITY</span>
+        <span id="hud-health" class="hud-value">100%</span>
+      </div>
+    </div>
+
+    <div id="overlay" class="overlay">
+      <div class="overlay-card">
+        <h1 id="overlay-title">MYCELLIUM PERISCOPE</h1>
+        <p id="overlay-subtitle">Navigate the subterranean fungal network. Gather bioluminescent spores and reach the root node.</p>
+        <div id="overlay-controls" class="controls-hint">
+          <span><strong>WASD / Arrows</strong> Move</span>
+          <span><strong>Space</strong> Periscope Pulse</span>
+          <span><strong>P / Esc</strong> Pause</span>
+        </div>
+        <button id="overlay-btn" class="btn">DIVE INTO SOIL</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
