@@ -124,6 +124,7 @@
   let ambientSpores = [];
   let prisms = [];
   let lightSource = null;
+  let hyphaeLinks = [];
 
   function resizeCanvas() {
     view.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -253,6 +254,39 @@
         radius: 18,
         angle: Math.floor(Math.random() * 8) * (Math.PI / 4),
       });
+    }
+
+    // Interconnected fungal hyphae pathways linking lightSource and prism stalks
+    hyphaeLinks = [];
+    if (prisms.length > 0) {
+      hyphaeLinks.push({
+        a: lightSource,
+        b: prisms[0],
+        cx: (lightSource.x + prisms[0].x) / 2 + randRange(-40, 40),
+        cy: (lightSource.y + prisms[0].y) / 2 + randRange(-40, 40),
+        active: false,
+      });
+      for (let i = 0; i < prisms.length - 1; i++) {
+        const a = prisms[i];
+        const b = prisms[i + 1];
+        hyphaeLinks.push({
+          a,
+          b,
+          cx: (a.x + b.x) / 2 + randRange(-50, 50),
+          cy: (a.y + b.y) / 2 + randRange(-50, 50),
+          active: false,
+        });
+      }
+      // Extra cross-connections for an interconnected network
+      if (prisms.length >= 3) {
+        hyphaeLinks.push({
+          a: prisms[0],
+          b: prisms[2],
+          cx: (prisms[0].x + prisms[2].x) / 2 + randRange(-60, 60),
+          cy: (prisms[0].y + prisms[2].y) / 2 + randRange(-60, 60),
+          active: false,
+        });
+      }
     }
 
     // Decorative background mycelium network threads
@@ -737,6 +771,9 @@
       ctx.stroke();
     }
 
+    // Glowing interconnected fungal hyphae network
+    drawHyphaeNetwork(ctx);
+
     // Glowing light beams traced through prism stalks
     drawLightBeams(ctx);
 
@@ -811,8 +848,37 @@
     ctx.restore();
   }
 
+  function drawHyphaeNetwork(ctx) {
+    for (const link of hyphaeLinks) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(link.a.x, link.a.y);
+      ctx.quadraticCurveTo(link.cx, link.cy, link.b.x, link.b.y);
+      if (link.active) {
+        ctx.strokeStyle = 'rgba(82, 183, 136, 0.35)';
+        ctx.lineWidth = 10;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(183, 228, 199, 0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = 'rgba(116, 198, 157, 0.18)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+  }
+
   function drawLightBeams(ctx) {
     if (!lightSource) return;
+
+    // Reset hyphae active states
+    for (const link of hyphaeLinks) {
+      link.active = false;
+    }
 
     // Draw emitter node
     ctx.save();
@@ -825,6 +891,7 @@
     let by = lightSource.y;
     let angle = lightSource.angle;
     const visited = new Set();
+    const litNodes = new Set([lightSource]);
 
     const points = [{ x: bx, y: by }];
 
@@ -853,12 +920,20 @@
       if (hitPrism) {
         points.push({ x: hitPrism.x, y: hitPrism.y });
         visited.add(hitPrism);
+        litNodes.add(hitPrism);
         bx = hitPrism.x;
         by = hitPrism.y;
         angle = hitPrism.angle;
       } else {
         points.push({ x: bx + dx * closestT, y: by + dy * closestT });
         break;
+      }
+    }
+
+    // Activate hyphae pathways between lit nodes
+    for (const link of hyphaeLinks) {
+      if (litNodes.has(link.a) && litNodes.has(link.b)) {
+        link.active = true;
       }
     }
 
