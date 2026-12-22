@@ -226,16 +226,26 @@
       spores.push(spore);
     }
 
-    // Generate moving hazards (acid mites / subterranean threats)
+    // Generate patrolling fungal sentry enemies
     hazards = [];
     for (let i = 0; i < cfg.hazardCount; i++) {
+      const startX = randRange(margin + 120, w - margin - 80);
+      const startY = randRange(margin + 40, h - margin - 40);
       const angle = randRange(0, Math.PI * 2);
+      const patrolDist = randRange(90, 180);
       hazards.push({
-        x: randRange(margin + 100, w - margin - 60),
-        y: randRange(margin + 30, h - margin - 30),
-        vx: Math.cos(angle) * cfg.hazardSpeed,
-        vy: Math.sin(angle) * cfg.hazardSpeed,
-        radius: 13,
+        x: startX,
+        y: startY,
+        ax: startX,
+        ay: startY,
+        bx: Math.max(margin + 40, Math.min(w - margin - 40, startX + Math.cos(angle) * patrolDist)),
+        by: Math.max(margin + 40, Math.min(h - margin - 40, startY + Math.sin(angle) * patrolDist)),
+        targetB: true,
+        speed: cfg.hazardSpeed,
+        radius: 15,
+        detectRadius: 90,
+        alerted: false,
+        animPhase: randRange(0, Math.PI * 2),
       });
     }
 
@@ -549,27 +559,51 @@
       }
     }
 
-    // Update hazards
-    for (const haz of hazards) {
-      haz.x += haz.vx * dt;
-      haz.y += haz.vy * dt;
+    // Update patrolling fungal sentries & detection zones
+    for (const sentry of hazards) {
+      sentry.animPhase += dt * 5;
+      const dToPlayer = dist(player, sentry);
+      sentry.alerted = dToPlayer < sentry.detectRadius;
 
-      if (haz.x < haz.radius || haz.x > w - haz.radius) haz.vx *= -1;
-      if (haz.y < haz.radius || haz.y > h - haz.radius) haz.vy *= -1;
+      let tx, ty, moveSpeed;
+      if (sentry.alerted) {
+        tx = player.x;
+        ty = player.y;
+        moveSpeed = sentry.speed * 1.35;
+      } else {
+        tx = sentry.targetB ? sentry.bx : sentry.ax;
+        ty = sentry.targetB ? sentry.by : sentry.ay;
+        moveSpeed = sentry.speed;
+        if (Math.hypot(tx - sentry.x, ty - sentry.y) < 8) {
+          sentry.targetB = !sentry.targetB;
+        }
+      }
 
-      haz.x = Math.max(haz.radius, Math.min(w - haz.radius, haz.x));
-      haz.y = Math.max(haz.radius, Math.min(h - haz.radius, haz.y));
+      const dx = tx - sentry.x;
+      const dy = ty - sentry.y;
+      const len = Math.hypot(dx, dy);
+      if (len > 0.001) {
+        sentry.x += (dx / len) * moveSpeed * dt;
+        sentry.y += (dy / len) * moveSpeed * dt;
+      }
 
-      if (player.invulnTimer <= 0 && dist(player, haz) < player.radius + haz.radius) {
+      if (player.invulnTimer <= 0 && dToPlayer < player.radius + sentry.radius) {
         player.health -= 25;
         player.invulnTimer = 1.0;
+
+        // Knockback away from sentry
+        if (dToPlayer > 0.001) {
+          player.vx += ((player.x - sentry.x) / dToPlayer) * 260;
+          player.vy += ((player.y - sentry.y) / dToPlayer) * 260;
+        }
+
         updateHUD();
 
         if (player.health <= 0) {
           gameState = STATE.GAME_OVER;
           showOverlay(
             'PERISCOPE LOST',
-            `Your probe succumbed in Stratum ${cfg.id} (${cfg.name}).`,
+            `Your probe was caught by a fungal sentry in Stratum ${cfg.id} (${cfg.name}).`,
             'RETRY'
           );
           return;
@@ -750,15 +784,61 @@
       ctx.stroke();
     }
 
-    // Hazards
-    for (const haz of hazards) {
+    // Patrolling fungal sentries with detection zones & animations
+    for (const sentry of hazards) {
+      const pulse = 1 + Math.sin(sentry.animPhase) * 0.08;
+
+      // Detection zone
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(haz.x, haz.y, haz.radius, 0, Math.PI * 2);
-      ctx.fillStyle = '#e63946';
+      ctx.arc(sentry.x, sentry.y, sentry.detectRadius, 0, Math.PI * 2);
+      ctx.fillStyle = sentry.alerted
+        ? 'rgba(230, 57, 70, 0.16)'
+        : 'rgba(230, 57, 70, 0.06)';
       ctx.fill();
-      ctx.strokeStyle = '#ff8fa3';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = sentry.alerted
+        ? 'rgba(255, 143, 163, 0.6)'
+        : 'rgba(230, 57, 70, 0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 5]);
       ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Animated fungal sentry body
+      ctx.translate(sentry.x, sentry.y);
+      ctx.scale(pulse, 2 - pulse);
+
+      // Tentacle / spore legs
+      ctx.strokeStyle = '#9d0208';
+      ctx.lineWidth = 2;
+      for (let i = -1; i <= 1; i++) {
+        const sway = Math.sin(sentry.animPhase + i) * 3;
+        ctx.beginPath();
+        ctx.moveTo(i * 6, 6);
+        ctx.lineTo(i * 8 + sway, 16);
+        ctx.stroke();
+      }
+
+      // Sentry cap
+      ctx.beginPath();
+      ctx.arc(0, 0, sentry.radius, 0, Math.PI * 2);
+      ctx.fillStyle = sentry.alerted ? '#ff4d6d' : '#e63946';
+      ctx.fill();
+      ctx.strokeStyle = '#ffccd5';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Glowing eye
+      ctx.beginPath();
+      ctx.arc(0, -1, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff0f3';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, -1, 2, 0, Math.PI * 2);
+      ctx.fillStyle = '#590d22';
+      ctx.fill();
+
+      ctx.restore();
     }
 
     // Periscope pulse ring
