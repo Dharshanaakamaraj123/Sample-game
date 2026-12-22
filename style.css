@@ -135,6 +135,24 @@ html, body {
   transform: translateY(0);
 }
 
+.pause-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.btn-secondary {
+  background: rgba(82, 183, 136, 0.14);
+  color: #d8f3dc;
+  border: 1px solid rgba(82, 183, 136, 0.35);
+}
+
+.btn-secondary:hover {
+  background: rgba(82, 183, 136, 0.25);
+  box-shadow: 0 4px 14px rgba(82, 183, 136, 0.2);
+}
+
 .hidden {
   display: none !important;
 }

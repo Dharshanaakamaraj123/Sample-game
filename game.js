@@ -14,6 +14,11 @@
   const overlayTitle = document.getElementById('overlay-title');
   const overlaySubtitle = document.getElementById('overlay-subtitle');
   const overlayBtn = document.getElementById('overlay-btn');
+  const pauseActions = document.getElementById('pause-actions');
+  const btnResume = document.getElementById('btn-resume');
+  const btnRestart = document.getElementById('btn-restart');
+  const btnSound = document.getElementById('btn-sound');
+  const btnMenu = document.getElementById('btn-menu');
 
   // Game States
   const STATE = {
@@ -146,6 +151,7 @@
   let toastTimer = 0;
   let levelFade = 0;
   let fxParticles = [];
+  let soundEnabled = true;
 
   function saveProgress() {
     try {
@@ -612,10 +618,12 @@
     hudHealth.textContent = `${Math.max(0, Math.ceil(player.health))}%`;
   }
 
-  function showOverlay(title, subtitle, btnText) {
+  function showOverlay(title, subtitle, btnText, isPause = false) {
     overlayTitle.textContent = title;
     overlaySubtitle.textContent = subtitle;
     overlayBtn.textContent = btnText;
+    overlayBtn.classList.toggle('hidden', isPause);
+    pauseActions.classList.toggle('hidden', !isPause);
     overlay.classList.remove('hidden');
   }
 
@@ -657,7 +665,12 @@
   function togglePause() {
     if (gameState === STATE.PLAYING) {
       gameState = STATE.PAUSED;
-      showOverlay('PAUSED', `Stratum ${LEVELS[currentLevelIndex].id}: ${LEVELS[currentLevelIndex].name}`, 'RESUME');
+      showOverlay(
+        'PAUSED',
+        `Stratum ${LEVELS[currentLevelIndex].id}: ${LEVELS[currentLevelIndex].name}`,
+        'RESUME',
+        true
+      );
     } else if (gameState === STATE.PAUSED) {
       gameState = STATE.PLAYING;
       hideOverlay();
@@ -1750,6 +1763,31 @@
     } else if (gameState === STATE.LEVEL_COMPLETE) {
       nextLevel();
     }
+  });
+
+  btnResume.addEventListener('click', () => {
+    if (gameState === STATE.PAUSED) togglePause();
+  });
+
+  btnRestart.addEventListener('click', () => {
+    initLevel(currentLevelIndex);
+    gameState = STATE.PLAYING;
+    hideOverlay();
+  });
+
+  btnSound.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    btnSound.textContent = `SOUND: ${soundEnabled ? 'ON' : 'OFF'}`;
+  });
+
+  btnMenu.addEventListener('click', () => {
+    gameState = STATE.MENU;
+    hud.classList.add('hidden');
+    showOverlay(
+      'MYCELLIUM PERISCOPE',
+      'Navigate the subterranean fungal network. Gather bioluminescent spores and reach the root node.',
+      unlockedLevel > 0 ? `CONTINUE STRATUM ${unlockedLevel + 1}` : 'DIVE INTO SOIL'
+    );
   });
 
   // Initialize
