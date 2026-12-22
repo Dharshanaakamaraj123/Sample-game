@@ -132,6 +132,7 @@
   let empActive = false;
   let lastUsedPrism = null;
   let empTriggeredThisCycle = false;
+  let autoAdvanceTimer = null;
 
   function resizeCanvas() {
     view.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -545,6 +546,10 @@
   }
 
   function nextLevel() {
+    if (autoAdvanceTimer) {
+      clearTimeout(autoAdvanceTimer);
+      autoAdvanceTimer = null;
+    }
     if (currentLevelIndex + 1 < LEVELS.length) {
       initLevel(currentLevelIndex + 1);
       gameState = STATE.PLAYING;
@@ -832,9 +837,14 @@
         gameState = STATE.LEVEL_COMPLETE;
         showOverlay(
           `STRATUM ${cfg.id} CLEARED`,
-          `Next: Stratum ${cfg.id + 1} — ${LEVELS[currentLevelIndex + 1].name}`,
+          `Next: Stratum ${cfg.id + 1} — ${LEVELS[currentLevelIndex + 1].name} (advancing automatically...)`,
           'DESCEND DEEPER'
         );
+        autoAdvanceTimer = setTimeout(() => {
+          if (gameState === STATE.LEVEL_COMPLETE) {
+            nextLevel();
+          }
+        }, 2500);
       } else {
         nextLevel();
       }
