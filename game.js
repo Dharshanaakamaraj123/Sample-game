@@ -130,6 +130,8 @@
   let empTimer = 0;
   let empWarning = false;
   let empActive = false;
+  let lastUsedPrism = null;
+  let empTriggeredThisCycle = false;
 
   function resizeCanvas() {
     view.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -496,6 +498,8 @@
     empTimer = 0;
     empWarning = false;
     empActive = false;
+    lastUsedPrism = null;
+    empTriggeredThisCycle = false;
     updateHUD();
   }
 
@@ -671,12 +675,30 @@
 
     // Periodic EMP warning & surge in Level 4+
     if (currentLevelIndex >= 3) {
+      const prevTimer = empTimer;
       empTimer = (empTimer + dt) % 7.5;
+      if (empTimer < prevTimer) {
+        empTriggeredThisCycle = false;
+      }
       empWarning = empTimer >= 4.8 && empTimer < 6.3;
       empActive = empTimer >= 6.3;
+
+      if (empActive && !empTriggeredThisCycle) {
+        empTriggeredThisCycle = true;
+        if (lastUsedPrism) {
+          lastUsedPrism.lockedTimer = 2.5;
+        }
+      }
     } else {
       empWarning = false;
       empActive = false;
+    }
+
+    // Countdown prism lock timers & auto-unlock
+    for (const p of prisms) {
+      if (p.lockedTimer > 0) {
+        p.lockedTimer = Math.max(0, p.lockedTimer - dt);
+      }
     }
 
     // Periscope sonar pulse
@@ -1098,8 +1120,11 @@
       ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = empActive ? '#90e0ef' : '#ffd166';
+      const empCountdown = Math.max(0, 6.3 - empTimer).toFixed(1);
       ctx.fillText(
-        empActive ? '⚡ EMP SURGE ACTIVE ⚡' : '⚠ EMP WARNING INCOMING ⚠',
+        empActive
+          ? '⚡ EMP SURGE: LAST PRISM LOCKED ⚡'
+          : `⚠ EMP PULSE IN ${empCountdown}s ⚠`,
         w / 2,
         74
       );
@@ -1140,8 +1165,9 @@
         nearest = p;
       }
     }
-    if (nearest) {
+    if (nearest && !(nearest.lockedTimer > 0)) {
       nearest.angle += dir * (Math.PI / 4);
+      lastUsedPrism = nearest;
     }
   }
 
@@ -1165,11 +1191,19 @@
     // Stalk base
     ctx.beginPath();
     ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
-    ctx.fillStyle = '#1d2d2a';
+    ctx.fillStyle = p.lockedTimer > 0 ? '#2b1d2e' : '#1d2d2a';
     ctx.fill();
-    ctx.strokeStyle = '#52b788';
+    ctx.strokeStyle = p.lockedTimer > 0 ? '#90e0ef' : '#52b788';
     ctx.lineWidth = 2;
     ctx.stroke();
+
+    // Lock countdown timer above locked prism
+    if (p.lockedTimer > 0) {
+      ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#90e0ef';
+      ctx.fillText(`🔒 ${p.lockedTimer.toFixed(1)}s`, 0, -p.radius - 10);
+    }
 
     // Rotating crystal prism head
     ctx.rotate(p.angle);
@@ -1458,7 +1492,10 @@
     const worldY = e.clientY - rect.top + camera.y;
     for (const p of prisms) {
       if (Math.hypot(worldX - p.x, worldY - p.y) <= p.radius + 14) {
-        p.angle += Math.PI / 4;
+        if (!(p.lockedTimer > 0)) {
+          p.angle += Math.PI / 4;
+          lastUsedPrism = p;
+        }
         break;
       }
     }
