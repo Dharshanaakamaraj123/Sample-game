@@ -31,10 +31,10 @@
       name: 'Topsoil Humus',
       bgTop: '#0d1b16',
       bgBottom: '#132a21',
-      sporeCount: 5,
-      hazardCount: 3,
-      rockCount: 4,
-      hazardSpeed: 55,
+      sporeCount: 4,
+      hazardCount: 1,
+      rockCount: 3,
+      hazardSpeed: 45,
       visionRadius: 210,
     },
     {
@@ -250,21 +250,44 @@
     }
 
     // Interactive rotating prism stalks & bioluminescent light source
-    lightSource = {
-      x: margin + 30,
-      y: h * 0.25,
-      angle: 0,
-    };
+    if (currentLevelIndex === 0) {
+      // Beginner-friendly Level 1: 2-prism alignment puzzle
+      lightSource = {
+        x: margin + 40,
+        y: h * 0.3,
+        angle: 0,
+      };
+      prisms = [
+        {
+          x: w * 0.42,
+          y: h * 0.3,
+          radius: 18,
+          angle: Math.PI / 4, // Rotate to point down-right toward prism 2
+        },
+        {
+          x: w * 0.68,
+          y: exitNode.y,
+          radius: 18,
+          angle: -Math.PI / 4, // Rotate to point right into exitNode
+        },
+      ];
+    } else {
+      lightSource = {
+        x: margin + 30,
+        y: h * 0.25,
+        angle: 0,
+      };
 
-    prisms = [];
-    const prismCount = Math.min(3 + currentLevelIndex, 6);
-    for (let i = 0; i < prismCount; i++) {
-      prisms.push({
-        x: randRange(w * 0.25, w * 0.8),
-        y: randRange(margin + 60, h - margin - 60),
-        radius: 18,
-        angle: Math.floor(Math.random() * 8) * (Math.PI / 4),
-      });
+      prisms = [];
+      const prismCount = Math.min(3 + currentLevelIndex, 6);
+      for (let i = 0; i < prismCount; i++) {
+        prisms.push({
+          x: randRange(w * 0.25, w * 0.8),
+          y: randRange(margin + 60, h - margin - 60),
+          radius: 18,
+          angle: Math.floor(Math.random() * 8) * (Math.PI / 4),
+        });
+      }
     }
 
     // Interconnected fungal hyphae pathways linking lightSource and prism stalks
@@ -552,12 +575,12 @@
       if (!spore.collected && dist(player, spore) < player.radius + spore.radius + 4) {
         spore.collected = true;
         player.collected++;
-        if (player.collected >= cfg.sporeCount) {
-          exitNode.unlocked = true;
-        }
         updateHUD();
       }
     }
+
+    // Unlock exit node when all spores are gathered AND safe corridor beam is aligned
+    exitNode.unlocked = player.collected >= cfg.sporeCount && beamReachedExit;
 
     // Update patrolling fungal sentries & detection zones
     for (const sentry of hazards) {
@@ -868,6 +891,26 @@
 
     // End camera transform
     ctx.restore();
+
+    // Clear on-screen objective banner
+    if (gameState === STATE.PLAYING) {
+      const sporesDone = player.collected >= cfg.sporeCount;
+      const objText = exitNode.unlocked
+        ? 'OBJECTIVE COMPLETE: Enter the glowing Root Node!'
+        : `OBJECTIVE: Spores ${player.collected}/${cfg.sporeCount} ${sporesDone ? '✓' : ''}  •  Align Prism Beam to Root Node ${beamReachedExit ? '✓' : '(Click / E)'}`;
+
+      ctx.save();
+      ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      const textW = ctx.measureText(objText).width;
+      ctx.fillStyle = 'rgba(8, 16, 14, 0.72)';
+      ctx.beginPath();
+      ctx.roundRect(w / 2 - textW / 2 - 16, h - 44, textW + 32, 28, 14);
+      ctx.fill();
+      ctx.fillStyle = exitNode.unlocked ? '#95d5b2' : '#d8f3dc';
+      ctx.fillText(objText, w / 2, h - 25);
+      ctx.restore();
+    }
   }
 
   function rotateNearestPrism(dir) {
